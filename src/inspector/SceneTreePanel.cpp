@@ -8,7 +8,12 @@
 
 namespace inspector
 {
-    void SceneTreePanel::draw(const SceneSnapshot& snapshot)
+    uintptr_t SceneTreePanel::selectedAddress() const
+    {
+        return selectedAddress_;
+    }
+
+    void SceneTreePanel::draw(const SceneSnapshot& snapshot, const DetailDrawer& detailDrawer)
     {
 #if !VSGINSPECTOR_HAS_IMGUI
         (void)snapshot;
@@ -52,6 +57,12 @@ namespace inspector
             std::snprintf(addressText, sizeof(addressText), "0x%zx", static_cast<size_t>(selectedNode_->address));
             ImGui::Text("Address: %s", addressText);
             ImGui::Text("Children: %d", static_cast<int>(selectedNode_->children.size()));
+
+            if (detailDrawer)
+            {
+                ImGui::Separator();
+                detailDrawer(*selectedNode_);
+            }
         }
         else
         {

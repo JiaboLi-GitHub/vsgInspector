@@ -3,13 +3,17 @@
 #include "NodeInfo.h"
 
 #include <cstdint>
+#include <functional>
 
 namespace inspector
 {
     class SceneTreePanel
     {
     public:
-        void draw(const SceneSnapshot& snapshot);
+        using DetailDrawer = std::function<void(const NodeInfo&)>;
+
+        void draw(const SceneSnapshot& snapshot, const DetailDrawer& detailDrawer = {});
+        [[nodiscard]] uintptr_t selectedAddress() const;
 
     private:
         void drawNodeRecursive(const NodeInfo& node);

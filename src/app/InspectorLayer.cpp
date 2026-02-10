@@ -2,10 +2,75 @@
 
 #include "../inspector/InspectorVisitor.h"
 
+#if VSGINSPECTOR_HAS_IMGUI
+#include <vsgImGui/imgui.h>
+#endif
+
+#include <vsg/core/Object.h>
+#include <vsg/core/Visitor.h>
+#include <vsg/nodes/MatrixTransform.h>
+#include <vsg/nodes/StateGroup.h>
+
 #include <utility>
 
 namespace inspector
 {
+    namespace
+    {
+        class AddressLookupVisitor : public vsg::Visitor
+        {
+        public:
+            explicit AddressLookupVisitor(uintptr_t targetAddress) :
+                targetAddress_(targetAddress)
+            {
+            }
+
+            void apply(vsg::Object& object) override
+            {
+                match(object);
+            }
+
+            void apply(vsg::Node& node) override
+            {
+                if (match(node))
+                {
+                    return;
+                }
+                node.traverse(*this);
+            }
+
+            void apply(vsg::StateGroup& stateGroup) override
+            {
+                if (match(stateGroup))
+                {
+                    return;
+                }
+                stateGroup.traverse(*this);
+            }
+
+            vsg::ref_ptr<vsg::Object> result;
+
+        private:
+            bool match(vsg::Object& object)
+            {
+                if (result)
+                {
+                    return true;
+                }
+
+                if (reinterpret_cast<uintptr_t>(&object) == targetAddress_)
+                {
+                    result = &object;
+                    return true;
+                }
+
+                return false;
+            }
+
+            uintptr_t targetAddress_ = 0;
+        };
+    } // namespace
+
     InspectorLayer::InspectorLayer(vsg::ref_ptr<vsg::Node> rootNode) :
         rootNode_(std::move(rootNode))
     {
@@ -28,6 +93,44 @@ namespace inspector
             snapshot_.frameIndex = frameIndex;
         }
 
+#if !VSGINSPECTOR_HAS_IMGUI
         panel_.draw(snapshot_);
+#else
+        panel_.draw(snapshot_, [this](const NodeInfo& selectedNode) {
+            if (!rootNode_)
+            {
+                return;
+            }
+
+            AddressLookupVisitor lookup(selectedNode.address);
+            rootNode_->accept(lookup);
+            if (!lookup.result)
+            {
+                return;
+            }
+
+            auto matrixTransform = lookup.result.cast<vsg::MatrixTransform>();
+            if (!matrixTransform)
+            {
+                ImGui::TextUnformatted("Transform Editor: MatrixTransform only.");
+                return;
+            }
+
+            ImGui::TextUnformatted("Transform Editor");
+            ImGui::TextUnformatted("Live editing MatrixTransform translation");
+
+            float translation[3] = {
+                static_cast<float>(matrixTransform->matrix[3][0]),
+                static_cast<float>(matrixTransform->matrix[3][1]),
+                static_cast<float>(matrixTransform->matrix[3][2])};
+
+            if (ImGui::DragFloat3("Translate", translation, 0.05f))
+            {
+                matrixTransform->matrix[3][0] = translation[0];
+                matrixTransform->matrix[3][1] = translation[1];
+                matrixTransform->matrix[3][2] = translation[2];
+            }
+        });
+#endif
     }
 } // namespace inspector
