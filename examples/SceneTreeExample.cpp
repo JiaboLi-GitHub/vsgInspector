@@ -71,7 +71,9 @@ int main(int argc, char** argv)
 
     // 2) Drive inspector UI every frame in ImGui callback.
     auto gui = vsgImGui::RenderImGui::create(window, [inspectorLayer, frameIndex]() -> bool {
-        ImGui::Begin("vsgInspector");
+        ImGui::SetNextWindowPos(ImVec2(20.0f, 20.0f), ImGuiCond_Always);
+        ImGui::SetNextWindowSize(ImVec2(420.0f, 520.0f), ImGuiCond_FirstUseEver);
+        ImGui::Begin("vsgInspector", nullptr, ImGuiWindowFlags_NoMove);
         inspectorLayer->drawImGui((*frameIndex)++);
         ImGui::End();
         return true;
