@@ -11,6 +11,7 @@
 #include <vsg/nodes/MatrixTransform.h>
 #include <vsg/nodes/StateGroup.h>
 
+#include <algorithm>
 #include <utility>
 
 namespace inspector
@@ -124,11 +125,58 @@ namespace inspector
                 static_cast<float>(matrixTransform->matrix[3][1]),
                 static_cast<float>(matrixTransform->matrix[3][2])};
 
-            if (ImGui::DragFloat3("Translate", translation, 0.05f))
+            if (transformEditor_.selectedAddress != selectedNode.address)
+            {
+                transformEditor_.selectedAddress = selectedNode.address;
+                transformEditor_.baseline[0] = translation[0];
+                transformEditor_.baseline[1] = translation[1];
+                transformEditor_.baseline[2] = translation[2];
+            }
+
+            ImGui::DragFloat("Step", &transformEditor_.dragStep, 0.001f, 0.001f, 5.0f, "%.3f");
+            ImGui::Checkbox("Limit range", &transformEditor_.limitEnabled);
+
+            if (transformEditor_.limitEnabled)
+            {
+                ImGui::DragFloat("Min", &transformEditor_.minValue, 0.05f, -10000.0f, 10000.0f, "%.3f");
+                ImGui::DragFloat("Max", &transformEditor_.maxValue, 0.05f, -10000.0f, 10000.0f, "%.3f");
+                if (transformEditor_.minValue > transformEditor_.maxValue)
+                {
+                    std::swap(transformEditor_.minValue, transformEditor_.maxValue);
+                }
+            }
+
+            const bool changed = transformEditor_.limitEnabled
+                                     ? ImGui::DragFloat3(
+                                           "Translate",
+                                           translation,
+                                           transformEditor_.dragStep,
+                                           transformEditor_.minValue,
+                                           transformEditor_.maxValue,
+                                           "%.3f",
+                                           ImGuiSliderFlags_AlwaysClamp)
+                                     : ImGui::DragFloat3("Translate", translation, transformEditor_.dragStep);
+
+            if (changed)
             {
                 matrixTransform->matrix[3][0] = translation[0];
                 matrixTransform->matrix[3][1] = translation[1];
                 matrixTransform->matrix[3][2] = translation[2];
+            }
+
+            if (ImGui::Button("Reset Translation"))
+            {
+                matrixTransform->matrix[3][0] = transformEditor_.baseline[0];
+                matrixTransform->matrix[3][1] = transformEditor_.baseline[1];
+                matrixTransform->matrix[3][2] = transformEditor_.baseline[2];
+            }
+
+            ImGui::SameLine();
+            if (ImGui::Button("Set Baseline"))
+            {
+                transformEditor_.baseline[0] = static_cast<float>(matrixTransform->matrix[3][0]);
+                transformEditor_.baseline[1] = static_cast<float>(matrixTransform->matrix[3][1]);
+                transformEditor_.baseline[2] = static_cast<float>(matrixTransform->matrix[3][2]);
             }
         });
 #endif
