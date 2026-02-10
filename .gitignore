@@ -1,0 +1,30 @@
+# Build artifacts
+build/
+build-*/
+cmake-build-*/
+
+# IDE and user files
+.vs/
+*.suo
+*.user
+*.VC.db
+*.VC.opendb
+*.ipch
+
+# CMake generated files
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+compile_commands.json
+CTestTestfile.cmake
+
+# Binaries and libraries
+*.exe
+*.dll
+*.lib
+*.pdb
+*.obj
+*.ilk
+
+# Logs
+*.log
