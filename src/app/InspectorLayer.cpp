@@ -1,5 +1,6 @@
 #include "InspectorLayer.h"
 
+#include "../inspector/CommandCollectorVisitor.h"
 #include "../inspector/InspectorVisitor.h"
 
 #if VSGINSPECTOR_HAS_IMGUI
@@ -81,8 +82,14 @@ namespace inspector
         rootNode_ = std::move(rootNode);
     }
 
+    void InspectorLayer::setCommandGraph(vsg::ref_ptr<vsg::Node> commandGraph)
+    {
+        commandGraphNode_ = std::move(commandGraph);
+    }
+
     void InspectorLayer::drawImGui(uint64_t frameIndex)
     {
+        // ── Build snapshots ─────────────────────────────────────────────
         if (rootNode_)
         {
             snapshot_ = InspectorVisitor::build(*rootNode_, frameIndex);
@@ -93,44 +100,72 @@ namespace inspector
             snapshot_.frameIndex = frameIndex;
         }
 
+        if (commandGraphNode_)
+        {
+            commandSnapshot_ = CommandCollectorVisitor::build(*commandGraphNode_, frameIndex);
+        }
+        else
+        {
+            commandSnapshot_.commands.clear();
+            commandSnapshot_.frameIndex = frameIndex;
+        }
+
 #if !VSGINSPECTOR_HAS_IMGUI
         panel_.draw(snapshot_);
 #else
-        panel_.draw(snapshot_, [this](const NodeInfo& selectedNode) {
-            if (!rootNode_)
+        // ── Tab bar ─────────────────────────────────────────────────────
+        if (ImGui::BeginTabBar("InspectorTabs"))
+        {
+            // ── Scene Tree tab ──────────────────────────────────────────
+            if (ImGui::BeginTabItem("Scene Tree"))
             {
-                return;
+                panel_.draw(snapshot_, [this](const NodeInfo& selectedNode) {
+                    if (!rootNode_)
+                    {
+                        return;
+                    }
+
+                    AddressLookupVisitor lookup(selectedNode.address);
+                    rootNode_->accept(lookup);
+                    if (!lookup.result)
+                    {
+                        return;
+                    }
+
+                    auto matrixTransform = lookup.result.cast<vsg::MatrixTransform>();
+                    if (!matrixTransform)
+                    {
+                        ImGui::TextUnformatted("Transform Editor: MatrixTransform only.");
+                        return;
+                    }
+
+                    ImGui::TextUnformatted("Transform Editor");
+                    ImGui::TextUnformatted("Live editing MatrixTransform translation");
+
+                    float translation[3] = {
+                        static_cast<float>(matrixTransform->matrix[3][0]),
+                        static_cast<float>(matrixTransform->matrix[3][1]),
+                        static_cast<float>(matrixTransform->matrix[3][2])};
+
+                    if (ImGui::DragFloat3("Translate", translation, 0.05f))
+                    {
+                        matrixTransform->matrix[3][0] = translation[0];
+                        matrixTransform->matrix[3][1] = translation[1];
+                        matrixTransform->matrix[3][2] = translation[2];
+                    }
+                });
+                ImGui::EndTabItem();
             }
 
-            AddressLookupVisitor lookup(selectedNode.address);
-            rootNode_->accept(lookup);
-            if (!lookup.result)
+            // ── Vulkan Commands tab ─────────────────────────────────────
+            if (ImGui::BeginTabItem("Vulkan Commands"))
             {
-                return;
+                commandPanel_.draw(commandSnapshot_);
+                ImGui::EndTabItem();
             }
 
-            auto matrixTransform = lookup.result.cast<vsg::MatrixTransform>();
-            if (!matrixTransform)
-            {
-                ImGui::TextUnformatted("Transform Editor: MatrixTransform only.");
-                return;
-            }
-
-            ImGui::TextUnformatted("Transform Editor");
-            ImGui::TextUnformatted("Live editing MatrixTransform translation");
-
-            float translation[3] = {
-                static_cast<float>(matrixTransform->matrix[3][0]),
-                static_cast<float>(matrixTransform->matrix[3][1]),
-                static_cast<float>(matrixTransform->matrix[3][2])};
-
-            if (ImGui::DragFloat3("Translate", translation, 0.05f))
-            {
-                matrixTransform->matrix[3][0] = translation[0];
-                matrixTransform->matrix[3][1] = translation[1];
-                matrixTransform->matrix[3][2] = translation[2];
-            }
-        });
+            ImGui::EndTabBar();
+        }
 #endif
     }
 } // namespace inspector

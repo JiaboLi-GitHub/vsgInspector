@@ -36,10 +36,15 @@ endif()
 
 add_library(vsgInspector STATIC
     src/inspector/NodeInfo.h
+    src/inspector/CommandInfo.h
     src/inspector/InspectorVisitor.h
     src/inspector/InspectorVisitor.cpp
+    src/inspector/CommandCollectorVisitor.h
+    src/inspector/CommandCollectorVisitor.cpp
     src/inspector/SceneTreePanel.h
     src/inspector/SceneTreePanel.cpp
+    src/inspector/VulkanCommandPanel.h
+    src/inspector/VulkanCommandPanel.cpp
     src/app/InspectorLayer.h
     src/app/InspectorLayer.cpp
 )

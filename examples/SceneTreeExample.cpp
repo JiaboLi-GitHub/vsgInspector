@@ -97,6 +97,9 @@ int main(int argc, char** argv)
     viewer->assignRecordAndSubmitTaskAndPresentation({commandGraph});
     viewer->compile();
 
+    // vsgInspector: pass compiled CommandGraph so the Vulkan Commands tab can display it.
+    inspectorLayer->setCommandGraph(commandGraph);
+
     while (viewer->advanceToNextFrame())
     {
         viewer->handleEvents();
